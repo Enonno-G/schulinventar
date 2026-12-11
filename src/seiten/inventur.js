@@ -6,6 +6,7 @@
 //
 // „Soll-Raum“ eines Geräts = der Raum laut SAP. Bei Geräten, die (noch) nicht aus SAP kommen, der aktuelle Raum.
 // In SQL: coalesce(g.sap_raumnummer, r.nummer) – coalesce nimmt den ersten Wert, der nicht leer ist.
+// Ein Gerät kann auch keinen Raum haben (wie in SAP). Deshalb LEFT JOIN raeume: Das Gerät wird trotzdem gefunden.
 //
 //   GET  /inventur                                      laufende Inventur mit allen Räumen, sonst „Inventur starten“
 //   POST /inventur/neu                                  Inventur starten
@@ -43,7 +44,7 @@ router.get('/inventur', async (req, res) => {
   // Je Raum: wie viele Geräte laut Soll dort sein sollten und wie viele dort schon erfasst wurden
   const raeume = await db.alle(
     `SELECT r.id, r.nummer, r.bezeichnung,
-            (SELECT count(*) FROM geraete g JOIN raeume gr ON gr.id = g.raum_id
+            (SELECT count(*) FROM geraete g LEFT JOIN raeume gr ON gr.id = g.raum_id
              WHERE coalesce(g.sap_raumnummer, gr.nummer) = r.nummer) AS soll,
             (SELECT count(*) FROM inventur_erfassungen e WHERE e.inventur_id = $1 AND e.raum_id = r.id) AS erfasst
      FROM raeume r
@@ -92,7 +93,7 @@ router.get('/inventur/:id/raum/:raumId', async (req, res) => {
   // Was laut Soll in diesem Raum sein sollte, aber noch nirgends erfasst wurde
   const nochOffen = await db.alle(
     `SELECT g.id, g.inventarnummer, g.bezeichnung
-     FROM geraete g JOIN raeume gr ON gr.id = g.raum_id
+     FROM geraete g LEFT JOIN raeume gr ON gr.id = g.raum_id
      WHERE coalesce(g.sap_raumnummer, gr.nummer) = $2
        AND NOT EXISTS (SELECT 1 FROM inventur_erfassungen e WHERE e.inventur_id = $1 AND e.geraet_id = g.id)
      ORDER BY g.inventarnummer`,
@@ -118,7 +119,7 @@ router.post('/inventur/:id/raum/:raumId', async (req, res) => {
 
   const geraet = await db.eine(
     `SELECT g.id, g.bezeichnung, coalesce(g.sap_raumnummer, r.nummer) AS soll_raum
-     FROM geraete g JOIN raeume r ON r.id = g.raum_id
+     FROM geraete g LEFT JOIN raeume r ON r.id = g.raum_id
      WHERE g.inventarnummer = $1`,
     [inventarnummer],
   );
@@ -147,6 +148,8 @@ router.post('/inventur/:id/raum/:raumId', async (req, res) => {
   const vorherWoanders = frueher ? ` Vorher war es in Raum ${frueher.raumnummer} erfasst.` : '';
   if (!geraet) {
     req.session.warnung = `${inventarnummer} ist nicht im System. Erfasst – erscheint im Soll-Ist-Vergleich.${vorherWoanders}`;
+  } else if (!geraet.soll_raum) {
+    req.session.warnung = `${inventarnummer} (${geraet.bezeichnung}) hat laut SAP keinen Raum. Hier erfasst.${vorherWoanders}`;
   } else if (geraet.soll_raum !== raum.nummer) {
     req.session.warnung = `${inventarnummer} (${geraet.bezeichnung}) gehört laut SAP in Raum ${geraet.soll_raum}. Hier erfasst.${vorherWoanders}`;
   } else {
@@ -182,7 +185,7 @@ router.post('/inventur/:id/abschliessen', async (req, res) => {
        FROM inventur_erfassungen e
        JOIN geraete g ON g.id = e.geraet_id
        JOIN raeume r ON r.id = e.raum_id
-       JOIN raeume gr ON gr.id = g.raum_id
+       LEFT JOIN raeume gr ON gr.id = g.raum_id
        WHERE e.inventur_id = $1`,
       [inventur.id],
     );

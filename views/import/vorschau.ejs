@@ -59,13 +59,30 @@
     <% if (pruefung.fehlerhaft.length > 0) { %>
       <p class="leise">Fehlerhafte Zeilen werden nicht übernommen. Sie können sie in SAP bzw. in der Datei korrigieren und die Liste dann noch einmal importieren.</p>
     <% } %>
+    <% if (pruefung.summenzeilen.length > 0) { %>
+      <%# Die gelben Zeilen mit den Zwischensummen aus SAP – sie sind keine Anlagen %>
+      <p class="leise">
+        <%= pruefung.summenzeilen.length %> <%= pruefung.summenzeilen.length === 1 ? 'Summenzeile' : 'Summenzeilen' %>
+        übersprungen (ohne Bezeichnung und ohne Raum, z. B. die Zwischensummen aus SAP):
+        Zeile <%= pruefung.summenzeilen.slice(0, 20).join(', ') %><%= pruefung.summenzeilen.length > 20 ? ' …' : '' %>
+      </p>
+    <% } %>
+    <% const ohneRaum = pruefung.gueltig.filter((zeile) => !zeile.geraet.raumnummer); %>
+    <% if (ohneRaum.length > 0) { %>
+      <p class="leise">
+        <%= ohneRaum.length %> <%= ohneRaum.length === 1 ? 'Anlage hat' : 'Anlagen haben' %> in SAP keinen Raum und
+        <%= ohneRaum.length === 1 ? 'wird' : 'werden' %> trotzdem übernommen:
+        <%= ohneRaum.slice(0, 20).map((zeile) => zeile.geraet.inventarnummer).join(', ') %><%= ohneRaum.length > 20 ? ' …' : '' %>
+      </p>
+    <% } %>
 
     <form method="post" action="/import/<%= importDaten.id %>/abbrechen" id="abbrechen"></form>
     <form method="post" action="/import/<%= importDaten.id %>/uebernehmen"
           data-bestaetigen="Import jetzt übernehmen? <%= abgleich.neu.length %> Geräte werden angelegt und <%= abgleich.geaendert.length %> geändert.">
       <div class="knoepfe">
         <button class="knopf" form="abbrechen">Abbrechen</button>
-        <button class="knopf haupt" <%= abgleich.neu.length + abgleich.geaendert.length === 0 ? 'disabled' : '' %>>Übernehmen</button>
+        <button class="knopf haupt" data-warten="Wird übernommen … bitte warten"
+                <%= abgleich.neu.length + abgleich.geaendert.length === 0 ? 'disabled' : '' %>>Übernehmen</button>
       </div>
     </form>
   </section>
@@ -126,7 +143,7 @@
                 <td><%= zeile.nr %></td>
                 <td><%= zeile.geraet.inventarnummer %></td>
                 <td><%= zeile.geraet.bezeichnung %></td>
-                <td><%= zeile.geraet.raumnummer %></td>
+                <td><%= zeile.geraet.raumnummer ?? 'kein Raum' %></td>
                 <td><%= datum(zeile.geraet.anschaffungsdatum) %></td>
               </tr>
             <% } %>

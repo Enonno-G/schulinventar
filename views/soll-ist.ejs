@@ -70,7 +70,7 @@
             <tr>
               <td><a href="/geraete/<%= zeile.geraet_id %>"><%= zeile.inventarnummer %></a></td>
               <td><%= zeile.bezeichnung %></td>
-              <td><%= zeile.soll_raum %></td>
+              <td><%= zeile.soll_raum ?? 'kein Raum' %></td>
               <td><%= zeile.ist_raum %></td>
             </tr>
           <% } %>

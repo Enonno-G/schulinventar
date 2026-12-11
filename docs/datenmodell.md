@@ -2,14 +2,18 @@
 
 Grundlage ist das Pflichtenheft, Kapitel 4 (Speicherung in der DB). Die Tabellen stehen in
 [`datenbank/001_tabellen.sql`](../datenbank/001_tabellen.sql), die Ergänzungen für SAP-Import und Ausleihe in
-[`datenbank/002_import_und_ausleihe.sql`](../datenbank/002_import_und_ausleihe.sql).
+[`datenbank/002_import_und_ausleihe.sql`](../datenbank/002_import_und_ausleihe.sql) und die Anpassung an die echte
+SAP-Liste (Raum freiwillig) in [`datenbank/003_raum_freiwillig.sql`](../datenbank/003_raum_freiwillig.sql).
 
 ## Soll-Stand und Ist-Stand
 
-- **Soll-Stand** = was laut SAP vorhanden ist. Er steht in `geraete` in den Spalten `sap_raumnummer`, `sap_daten`
+- **Soll-Stand** = was laut SAP vorhanden ist. Die SAP-Liste ist der Ausgangspunkt: Alle Anlagen daraus kommen ins
+  Programm. Der Soll-Stand steht in `geraete` in den Spalten `sap_raumnummer`, `sap_daten` (alle Spalten der Liste)
   und `sap_importiert_am` und wird nur vom SAP-Import geändert.
 - **Aktueller Raum** = `geraete.raum_id`. Er ändert sich, wenn jemand ein Gerät umstellt oder eine Inventur
-  übernommen wird. Jeder Wechsel steht mit Zeitpunkt in `raumwechsel`.
+  übernommen wird. Jeder Wechsel steht mit Zeitpunkt in `raumwechsel`. Wie in SAP darf der Raum fehlen
+  (`raum_id` leer). Abfragen verbinden `geraete` deshalb mit `LEFT JOIN raeume`, damit auch Geräte ohne Raum
+  vorkommen.
 - **Ist-Stand** = was bei der Inventur gefunden wurde: `inventur_erfassungen`. Das kann auch eine Inventarnummer
   sein, die es im System nicht gibt (`geraet_id` ist dann leer).
 
@@ -62,7 +66,7 @@ erDiagram
         text bezeichnung
         text typ
         text seriennummer
-        int raum_id FK "aktueller Raum"
+        int raum_id FK "aktueller Raum, leer = kein Raum"
         date anschaffungsdatum
         date kaufdatum
         date inbetriebnahme
@@ -143,7 +147,7 @@ erDiagram
 | Regel                                                | Umsetzung                                                           |
 | ---------------------------------------------------- | ------------------------------------------------------------------- |
 | Inventarnummer und Raumnummer sind eindeutig         | `UNIQUE`                                                            |
-| Jedes Gerät hat genau einen Raum                     | `geraete.raum_id NOT NULL`                                          |
+| Jedes Gerät hat höchstens einen Raum (wie in SAP)    | `geraete.raum_id` (eine Spalte, darf leer sein)                     |
 | Raum mit Geräten kann nicht gelöscht werden          | `ON DELETE RESTRICT` (zusätzlich Prüfung in `src/seiten/raeume.js`) |
 | Ein Beleg gehört zu mehreren Geräten                 | Zwischentabelle `geraet_belege`                                     |
 | Ein Gerät ist nie zweimal gleichzeitig ausgeliehen   | Index `ausleihen_nur_eine_offene`                                   |

@@ -29,8 +29,9 @@ async function raumAusFormular(formular, raumId = 0) {
   const fehler = {};
   if (!raum.nummer) {
     fehler.nummer = 'Bitte eine Raumnummer eingeben';
-  } else if (raum.nummer.length > 30) {
-    fehler.nummer = 'Die Raumnummer darf höchstens 30 Zeichen haben';
+  } else if (raum.nummer.length > 8) {
+    // So lang ist das Feld Raum in SAP. Längere Nummern könnte der Export nicht an SAP zurückgeben.
+    fehler.nummer = 'Die Raumnummer darf höchstens 8 Zeichen haben (wie in SAP)';
   } else {
     const gleicheNummer = await db.eine('SELECT id FROM raeume WHERE nummer = $1 AND id <> $2', [raum.nummer, raumId]);
     if (gleicheNummer) fehler.nummer = 'Diese Raumnummer gibt es schon';

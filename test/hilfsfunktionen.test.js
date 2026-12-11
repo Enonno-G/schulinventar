@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { csvErstellen, csvLesen, textAusDatei } from '../src/csv.js';
+import { raumName, sapWert } from '../src/format.js';
 import { passwortHashen, passwortPruefen } from '../src/passwort.js';
 import { unterschiede } from '../src/protokoll.js';
 import { datumLesen, inventarnummernAusText, istDatum, nummer, text } from '../src/pruefen.js';
@@ -122,7 +123,7 @@ test('Excel-Liste lesen: Titelzeile überspringen, Zahlen und Datum als Text', a
     anschaffungsdatum: 'Aktiviert am',
   });
   assert.deepEqual(fehlendePflichtfelder(zuordnung), []);
-  assert.deepEqual(fehlendePflichtfelder({ inventarnummer: 'Anlage' }), ['Bezeichnung', 'Raumnummer']);
+  assert.deepEqual(fehlendePflichtfelder({ inventarnummer: 'Anlage' }), ['Bezeichnung'], 'Raum ist freiwillig');
 
   const { gueltig, fehlerhaft } = zeilenPruefen(liste.spalten, liste.zeilen, zuordnung);
   assert.equal(gueltig.length, 2);
@@ -135,6 +136,47 @@ test('Excel-Liste lesen: Titelzeile überspringen, Zahlen und Datum als Text', a
       fehler: ['Bezeichnung fehlt', 'Anschaffungsdatum „31.02.2021“ ist kein gültiges Datum'],
     },
   ]);
+});
+
+test('Musterliste im Aufbau des SAP-Exports: Summenzeilen überspringen, Anlage ohne Raum ist gültig', async () => {
+  // Erfundene Werte, aber derselbe Aufbau wie der echte Export aus SAP (11 Spalten, gelbe Summenzeilen)
+  const buffer = fs.readFileSync('test/sap-export-muster.xlsx');
+  const liste = await listeLesen({ originalname: 'SAP_EXPORT.xlsx', buffer, size: buffer.length });
+  assert.equal(liste.spalten.length, 11);
+  assert.equal(liste.zeilen.length, 11, 'auch die Zeilen, die der Filter in Excel ausblendet');
+
+  const zuordnung = zuordnungVorschlagen(liste.spalten);
+  assert.deepEqual(zuordnung, {
+    inventarnummer: 'Anlage',
+    bezeichnung: 'Anlagenbezeichnung',
+    raumnummer: 'Raum',
+    seriennummer: 'Serialnummer',
+    anschaffungsdatum: 'Aktivierung am',
+  });
+
+  const { gueltig, fehlerhaft, summenzeilen } = zeilenPruefen(liste.spalten, liste.zeilen, zuordnung);
+  assert.equal(gueltig.length, 7);
+  assert.deepEqual(fehlerhaft, []);
+  assert.deepEqual(summenzeilen, [5, 10, 11, 12], 'Zeilen ohne Bezeichnung und ohne Raum');
+  const beamer = gueltig.find((zeile) => zeile.geraet.bezeichnung === 'Beamer');
+  assert.equal(beamer.geraet.raumnummer, null);
+  assert.equal(beamer.geraet.seriennummer, null);
+});
+
+test('SAP-Liste: Raumnummer mit mehr als 8 Zeichen gibt es in SAP nicht', () => {
+  const spalten = ['Anlage', 'Text', 'Raum'];
+  const zeilen = [{ nr: 2, werte: ['1001', 'PC', 'GERÄTERAUM'] }];
+  const { fehlerhaft } = zeilenPruefen(spalten, zeilen, zuordnungVorschlagen(spalten));
+  assert.deepEqual(fehlerhaft[0].fehler, ['Raumnummer ist länger als 8 Zeichen']);
+});
+
+test('Anzeige: Gerät ohne Raum und Werte aus der SAP-Liste', () => {
+  assert.equal(raumName(null), 'kein Raum');
+  assert.equal(raumName('E02', 'Klassenraum'), 'E02 – Klassenraum');
+  assert.equal(sapWert('2024-03-01'), '01.03.2024');
+  assert.equal(sapWert('-763.36'), '-763,36');
+  assert.equal(sapWert('402-02'), '402-02');
+  assert.equal(sapWert(''), '–');
 });
 
 test('SAP-Liste: doppelte Inventarnummer und falsche Dateien werden gemeldet', async () => {

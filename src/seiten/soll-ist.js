@@ -44,7 +44,7 @@ async function abweichungenBerechnen(inventurId) {
 
   const fehlt = await db.alle(
     `SELECT g.id, g.inventarnummer, g.bezeichnung, coalesce(g.sap_raumnummer, gr.nummer) AS soll_raum
-     FROM geraete g JOIN raeume gr ON gr.id = g.raum_id
+     FROM geraete g LEFT JOIN raeume gr ON gr.id = g.raum_id
      WHERE NOT EXISTS (SELECT 1 FROM inventur_erfassungen e WHERE e.inventur_id = $1 AND e.geraet_id = g.id)
        AND coalesce(g.sap_raumnummer, gr.nummer) IN (${INVENTIERTE_RAEUME})
      ORDER BY soll_raum, g.inventarnummer`,
@@ -53,7 +53,7 @@ async function abweichungenBerechnen(inventurId) {
 
   const ohneErfassung = await db.alle(
     `SELECT DISTINCT coalesce(g.sap_raumnummer, gr.nummer) AS raumnummer
-     FROM geraete g JOIN raeume gr ON gr.id = g.raum_id
+     FROM geraete g LEFT JOIN raeume gr ON gr.id = g.raum_id
      WHERE coalesce(g.sap_raumnummer, gr.nummer) NOT IN (${INVENTIERTE_RAEUME})
      ORDER BY raumnummer`,
     [inventurId],

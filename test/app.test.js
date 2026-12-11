@@ -147,6 +147,11 @@ describe('Schulinventar', { skip: !TEST_DATENBANK && 'TEST_DATABASE_URL ist nich
     const doppelt = await aufrufen('admin', 'POST', '/raeume/neu', { nummer: `A-${kennung}` });
     assert.equal(doppelt.status, 400);
     assert.match(doppelt.html, /Diese Raumnummer gibt es schon/);
+
+    // Das Feld Raum hat in SAP höchstens 8 Zeichen
+    const zuLang = await aufrufen('admin', 'POST', '/raeume/neu', { nummer: `ZU-${kennung}` });
+    assert.equal(zuLang.status, 400);
+    assert.match(zuLang.html, /höchstens 8 Zeichen/);
   });
 
   test('Eingaben werden mit HTML-Zeichen sicher angezeigt (Schutz gegen eingeschleuste Skripte)', async () => {
@@ -168,7 +173,6 @@ describe('Schulinventar', { skip: !TEST_DATENBANK && 'TEST_DATABASE_URL ist nich
     assert.equal(status, 400);
     assert.match(html, /Bitte die Inventarnummer eingeben/);
     assert.match(html, /Bitte eine Bezeichnung eingeben/);
-    assert.match(html, /Bitte einen Raum auswählen/);
   });
 
   test('T4: Gerät anlegen und über Inventarnummer oder Seriennummer finden', async () => {
@@ -203,6 +207,31 @@ describe('Schulinventar', { skip: !TEST_DATENBANK && 'TEST_DATABASE_URL ist nich
       raum_id: String(raumA),
     });
     assert.match(doppelt.html, /Diese Inventarnummer gibt es schon/);
+  });
+
+  test('Gerät ohne Raum: der Raum ist freiwillig, wie in SAP', async () => {
+    const angelegt = await aufrufen('rechnungswesen', 'POST', '/geraete/neu', {
+      inventarnummer: `OHNE-${kennung}`,
+      bezeichnung: 'Beamer mobil',
+      raum_id: '',
+    });
+    assert.equal(angelegt.status, 302);
+    const detail = await aufrufen('lesen', 'GET', angelegt.weiterleitung);
+    assert.match(detail.html, /<dd>kein Raum<\/dd>/);
+
+    // Filter „Ohne Raum“ in der Geräteliste: nur das Gerät ohne Raum, nicht das Gerät aus Raum A
+    const ohneRaum = await aufrufen('lesen', 'GET', `/geraete?raum=ohne&suche=${kennung}`);
+    assert.ok(ohneRaum.html.includes(`OHNE-${kennung}`));
+    assert.ok(!ohneRaum.html.includes(`INV-${kennung}`));
+    const csv = await aufrufen('lesen', 'GET', `/geraete.csv?raum=ohne&suche=${kennung}`);
+    assert.match(csv.html, new RegExp(`^OHNE-${kennung};Beamer mobil;`, 'm'));
+
+    // Später einen Raum eintragen: der Raumwechsel beginnt bei „kein Raum“.
+    // Raum B, weil Raum A am Ende leer sein muss (Test „Raum mit Geräten kann nicht gelöscht werden“).
+    const id = Number(angelegt.weiterleitung.split('/').pop());
+    await aufrufen('facility', 'POST', `/geraete/${id}/bearbeiten`, { raum_id: String(raumB) });
+    const wechsel = await db.eine('SELECT von_raumnummer, nach_raumnummer FROM raumwechsel WHERE geraet_id = $1', [id]);
+    assert.deepEqual(wechsel, { von_raumnummer: null, nach_raumnummer: `B-${kennung}` });
   });
 
   test('Garantie bis darf nicht vor dem Kaufdatum liegen, ungültige Daten werden abgelehnt', async () => {
@@ -372,7 +401,7 @@ describe('Schulinventar', { skip: !TEST_DATENBANK && 'TEST_DATABASE_URL ist nich
 
   // SAP-Liste für die Import-Tests: Titelzeile, Kopfzeile, 120 Geräte in drei Räumen und drei fehlerhafte Zeilen
   const nr = (i) => `IMP-${kennung}-${String(i).padStart(3, '0')}`;
-  const raumNr = (i) => `R${i}-${kennung}`;
+  const raumNr = (i) => `R${i}${kennung}`; // z. B. R0a1b2c3 – höchstens 8 Zeichen wie in SAP
   const sapListe = [
     'Anlagenliste (anonymisiert)',
     'Anlage;Anlagenbezeichnung;Raum;Aktiviert am;Kostenstelle',
@@ -488,6 +517,47 @@ describe('Schulinventar', { skip: !TEST_DATENBANK && 'TEST_DATABASE_URL ist nich
     await aufrufen('rechnungswesen', 'POST', `/import/${id}/abbrechen`);
   });
 
+  // test/sap-export-muster.xlsx ist erfunden, aber genauso aufgebaut wie der echte Export aus SAP: 11 Spalten,
+  // gelbe Summenzeilen, ein Filter blendet Zeilen aus, ein Beamer hat keinen Raum. Die Anlagennummern sind fest.
+  const MUSTER_BEAMER = '999000000103';
+
+  test('SAP-Import: Liste im Aufbau des echten SAP-Exports – alle Anlagen kommen ins Programm', async () => {
+    // Geräte aus einem früheren Testlauf löschen, damit die Anlagen wieder neu sind
+    await db.ausfuehren("DELETE FROM geraete WHERE inventarnummer LIKE '999000000%'");
+    const formular = new FormData();
+    formular.append('datei', new Blob([fs.readFileSync('test/sap-export-muster.xlsx')]), 'SAP_EXPORT.xlsx');
+    const hochgeladen = await aufrufen('rechnungswesen', 'POST', '/import', formular);
+    assert.equal(hochgeladen.status, 302);
+    const id = Number(hochgeladen.weiterleitung.split('/').pop());
+
+    const vorschau = await aufrufen('rechnungswesen', 'GET', `/import/${id}`);
+    assert.match(vorschau.html, /<strong>7<\/strong> neu/, 'alle Anlagen, auch die in Excel ausgeblendeten');
+    assert.match(vorschau.html, /<strong>0<\/strong> fehlerhaft/);
+    assert.match(vorschau.html, /4 Summenzeilen/);
+    assert.match(vorschau.html, /1 Anlage hat in SAP keinen Raum/);
+
+    await aufrufen('rechnungswesen', 'POST', `/import/${id}/uebernehmen`);
+    const ergebnis = await aufrufen('rechnungswesen', 'GET', `/import/${id}`);
+    assert.ok(ergebnis.html.includes('href="/geraete?raum=ohne"'), 'Link zu den Geräten ohne Raum');
+
+    const beamer = await db.eine(
+      'SELECT raum_id, sap_raumnummer, anschaffungsdatum FROM geraete WHERE inventarnummer = $1',
+      [MUSTER_BEAMER],
+    );
+    assert.deepEqual(beamer, { raum_id: null, sap_raumnummer: null, anschaffungsdatum: '2018-06-11' });
+    const drucker = await db.eine('SELECT id, seriennummer, sap_raumnummer FROM geraete WHERE inventarnummer = $1', [
+      '999000000104',
+    ]);
+    assert.equal(drucker.seriennummer, 'SN: AB12345');
+    assert.equal(drucker.sap_raumnummer, 'BÜRO-SEK');
+
+    // Beim Gerät stehen alle Spalten aus SAP, Beträge mit Komma und Daten auf Deutsch
+    const detail = await aufrufen('lesen', 'GET', `/geraete/${drucker.id}`);
+    assert.match(detail.html, /Daten aus SAP/);
+    assert.match(detail.html, /<dt>AnschWert<\/dt> <dd>480,55<\/dd>/);
+    assert.match(detail.html, /<dt>Aktivierung am<\/dt> <dd>18\.09\.2023<\/dd>/);
+  });
+
   let inventurId;
 
   test('T5: Inventur eines Raumes – ein Gerät fehlt, ein fremdes Gerät ist vorhanden', async () => {
@@ -567,6 +637,32 @@ describe('Schulinventar', { skip: !TEST_DATENBANK && 'TEST_DATABASE_URL ist nich
       !zeilen.some((zeile) => zeile.startsWith(nr(1) + ';')),
       'nicht inventiertes, unverändertes Gerät ist nicht dabei',
     );
+  });
+
+  test('Inventur: Gerät, das in SAP keinen Raum hat, wird gefunden und bekommt einen Raum', async () => {
+    await aufrufen('facility', 'POST', '/inventur/neu', { name: `Inventur ohne Raum ${kennung}` });
+    const inventur = await db.eine('SELECT id FROM inventuren WHERE abgeschlossen_am IS NULL');
+    const raum = await db.eine('SELECT id FROM raeume WHERE nummer = $1', [raumNr(0)]);
+    const erfasst = await aufrufen('facility', 'POST', `/inventur/${inventur.id}/raum/${raum.id}`, {
+      inventarnummer: MUSTER_BEAMER,
+    });
+    const seite = await aufrufen('facility', 'GET', erfasst.weiterleitung);
+    assert.match(seite.html, /hat laut SAP keinen Raum/);
+    assert.doesNotMatch(seite.html, /nicht im System/, 'das Gerät ist im System, nur ohne Raum');
+
+    const vergleich = await aufrufen('lesen', 'GET', `/soll-ist?inventur=${inventur.id}`);
+    assert.match(vergleich.html, /<strong>1<\/strong> in anderem Raum/);
+    assert.match(vergleich.html, /<td>kein Raum<\/td>/);
+
+    await aufrufen('facility', 'POST', `/inventur/${inventur.id}/abschliessen`);
+    const beamer = await db.eine(
+      `SELECT r.nummer AS raumnummer, g.sap_raumnummer FROM geraete g JOIN raeume r ON r.id = g.raum_id
+       WHERE g.inventarnummer = $1`,
+      [MUSTER_BEAMER],
+    );
+    assert.deepEqual(beamer, { raumnummer: raumNr(0), sap_raumnummer: null });
+    const { html } = await aufrufen('rechnungswesen', 'GET', '/export/sap.csv');
+    assert.ok(html.includes(`${MUSTER_BEAMER};${raumNr(0)};${heute}`), 'der gefundene Raum geht an SAP');
   });
 
   test('Ausleihe: ausleihen, nicht doppelt, zurückgeben', async () => {

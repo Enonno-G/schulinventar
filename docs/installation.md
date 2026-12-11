@@ -165,10 +165,12 @@ Neue Tabellen oder Spalten legt das Programm beim Start selbst an (Ordner `daten
 
 ## 8. Format für SAP einstellen
 
-Das genaue Format der SAP-Liste kommt vom Auftraggeber (Pflichtenheft Kap. 4).
+Das Format der SAP-Liste kommt vom Auftraggeber (Pflichtenheft Kap. 4). Der Import ist an den echten Export aus SAP
+angepasst (Stand 11.11.2026, Excel-Datei mit den Spalten Anlage, Anlagenbezeichnung, Raum, Serialnummer usw.).
 
-- **Import:** Beim ersten Import wählt man aus, welche Spalte der SAP-Liste die Inventarnummer, die Bezeichnung, den
-  Raum usw. enthält. Die Zuordnung wird gemerkt und beim nächsten Mal vorausgewählt.
+- **Import:** Die Spalten des SAP-Exports ordnet das Programm selbst zu. Bei einer anderen Liste wählt man beim
+  ersten Import aus, welche Spalte die Inventarnummer, die Bezeichnung, den Raum usw. enthält. Die Zuordnung wird
+  gemerkt und beim nächsten Mal vorausgewählt.
 - **Export an SAP:** Spalten, Reihenfolge, Trennzeichen und Datumsformat stehen ganz oben in
   [src/seiten/export.js](../src/seiten/export.js) bei `SAP_FORMAT`. Nach einer Änderung neu bauen und starten
   (Abschnitt 7, ohne `git pull`).

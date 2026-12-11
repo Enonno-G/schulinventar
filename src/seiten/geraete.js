@@ -35,7 +35,7 @@ const FELDER = [
 const DATUMSFELDER = ['anschaffungsdatum', 'kaufdatum', 'inbetriebnahme', 'garantie_bis'];
 const HOECHSTLAENGE = {
   inventarnummer: 50,
-  bezeichnung: 200,
+  bezeichnung: 50, // wie die Anlagenbezeichnung in SAP
   typ: 100,
   seriennummer: 100,
   lieferant: 200,
@@ -74,12 +74,13 @@ async function lieferantId(t, name) {
 async function geraetAusFormular(formular, geraetId = 0) {
   const geraet = {};
   for (const feld of FELDER) geraet[feld] = text(formular[feld]);
-  geraet.raum_id = nummer(geraet.raum_id);
+  geraet.raum_id = nummer(geraet.raum_id); // leer = kein Raum
+  geraet.raumnummer = null;
 
+  // Pflicht ist nur, was in SAP jede Anlage hat. Der Raum ist freiwillig, weil er auch in SAP fehlen kann.
   const fehler = {};
   if (!geraet.inventarnummer) fehler.inventarnummer = 'Bitte die Inventarnummer eingeben';
   if (!geraet.bezeichnung) fehler.bezeichnung = 'Bitte eine Bezeichnung eingeben';
-  if (!geraet.raum_id) fehler.raum_id = 'Bitte einen Raum auswählen';
 
   for (const [feld, laenge] of Object.entries(HOECHSTLAENGE)) {
     if (geraet[feld] && geraet[feld].length > laenge) fehler[feld] = `Höchstens ${laenge} Zeichen`;
@@ -110,12 +111,13 @@ async function geraetAusFormular(formular, geraetId = 0) {
   return { geraet, fehler };
 }
 
-// Ein Gerät mit Raum und Lieferant laden
+// Ein Gerät mit Raum und Lieferant laden.
+// LEFT JOIN: Das Gerät wird auch gefunden, wenn es keinen Raum (oder keinen Lieferanten) hat.
 function geraetLaden(geraetId) {
   return db.eine(
     `SELECT g.*, r.nummer AS raumnummer, r.bezeichnung AS raumbezeichnung, l.name AS lieferant
      FROM geraete g
-     JOIN raeume r ON r.id = g.raum_id
+     LEFT JOIN raeume r ON r.id = g.raum_id
      LEFT JOIN lieferanten l ON l.id = g.lieferant_id
      WHERE g.id = $1`,
     [geraetId],
@@ -148,10 +150,11 @@ async function auswahllisten() {
 }
 
 // Die Filter stehen in der Adresse, z. B. /geraete?suche=beamer&raum=3&seite=2
+// raum: die id eines Raumes oder 'ohne' für Geräte ohne Raum
 function filterLesen(adresse) {
   return {
     suche: text(adresse.suche),
-    raum: nummer(adresse.raum),
+    raum: adresse.raum === 'ohne' ? 'ohne' : nummer(adresse.raum),
     typ: text(adresse.typ),
     garantieBis: istDatum(adresse.garantie_bis) ? adresse.garantie_bis : null,
     garantieBald: adresse.garantie === 'bald', // Garantie endet in den nächsten 30 Tagen
@@ -182,7 +185,9 @@ function filterBedingungen(filter) {
       `(g.inventarnummer ILIKE ${platzhalter} OR g.seriennummer ILIKE ${platzhalter} OR g.bezeichnung ILIKE ${platzhalter})`,
     );
   }
-  if (filter.raum) {
+  if (filter.raum === 'ohne') {
+    bedingungen.push('g.raum_id IS NULL');
+  } else if (filter.raum) {
     werte.push(filter.raum);
     bedingungen.push('g.raum_id = $' + werte.length);
   }
@@ -215,7 +220,7 @@ router.get('/geraete', async (req, res) => {
   // Nur die Geräte der aktuellen Seite laden (LIMIT und OFFSET sind von uns berechnete Zahlen)
   const geraete = await db.alle(
     `SELECT g.id, g.inventarnummer, g.bezeichnung, g.typ, g.garantie_bis, r.nummer AS raumnummer, r.bezeichnung AS raumbezeichnung
-     FROM geraete g JOIN raeume r ON r.id = g.raum_id
+     FROM geraete g LEFT JOIN raeume r ON r.id = g.raum_id
      ${where}
      ORDER BY g.inventarnummer
      LIMIT ${GERAETE_PRO_SEITE} OFFSET ${(seite - 1) * GERAETE_PRO_SEITE}`,
@@ -253,7 +258,7 @@ router.get('/geraete.csv', async (req, res) => {
   const geraete = await db.alle(
     `SELECT g.*, r.nummer AS raumnummer, r.bezeichnung AS raumbezeichnung, l.name AS lieferant
      FROM geraete g
-     JOIN raeume r ON r.id = g.raum_id
+     LEFT JOIN raeume r ON r.id = g.raum_id
      LEFT JOIN lieferanten l ON l.id = g.lieferant_id
      ${where}
      ORDER BY g.inventarnummer`,
@@ -347,7 +352,10 @@ router.get('/geraete/:id', async (req, res) => {
   );
   const ausleihe = ausleihen.find((eintrag) => !eintrag.zurueck_am);
   const heute = new Date().toISOString().slice(0, 10);
-  res.render('geraete/detail', { geraet, belege, raumwechsel, protokoll, ausleihe, ausleihen, heute });
+  // Die Zeile aus der SAP-Liste (alle Spalten, z. B. AnschWert und Buchwert), nach Spaltenname sortiert:
+  // [['Aktivierung am', '2021-07-12'], ['Anlage', '999000000101'], …]
+  const sapDaten = Object.entries(geraet.sap_daten ?? {}).sort(([a], [b]) => a.localeCompare(b, 'de'));
+  res.render('geraete/detail', { geraet, belege, raumwechsel, protokoll, ausleihe, ausleihen, heute, sapDaten });
 });
 
 router.get('/geraete/:id/bearbeiten', nurMitRecht('geraete_bearbeiten'), async (req, res) => {

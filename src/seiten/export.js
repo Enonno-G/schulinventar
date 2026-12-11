@@ -13,8 +13,10 @@ import { db } from '../datenbank.js';
 
 const router = Router();
 
-// Format der Datei für den Import in SAP. HIER ANPASSEN, sobald die echte, anonymisierte SAP-Liste vom
-// Auftraggeber da ist (Pflichtenheft Kap. 4): Spaltenüberschriften, Reihenfolge, Trennzeichen und Datumsformat.
+// Format der Datei für den Import in SAP. Die echte Liste aus SAP ist da (Export vom 11.11.2026), dort heißen die
+// Spalten „Anlage“, „Unternummer“ und „Raum“. Wie die Datei für den Weg zurück in SAP aussehen muss, legt der
+// Auftraggeber noch fest (Pflichtenheft Kap. 4). Dann HIER ANPASSEN: Spaltenüberschriften, Reihenfolge,
+// Trennzeichen und Datumsformat.
 const SAP_FORMAT = {
   trennzeichen: ';',
   datumsformat: 'TT.MM.JJJJ', // möglich: 'TT.MM.JJJJ', 'JJJJ-MM-TT' oder 'JJJJMMTT'
@@ -34,14 +36,17 @@ function sapDatum(wert) {
 }
 
 // Welche Geräte an SAP gehen („geänderte oder neu erfasste Daten“):
-//  - der Raum bei uns ist ein anderer als in SAP (z. B. nach der Inventur), oder das Gerät ist nicht in SAP
-//    (dann ist sap_raumnummer leer – IS DISTINCT FROM vergleicht auch mit leeren Werten richtig)
+//  - das Gerät ist noch nicht in SAP (von Hand angelegt), auch wenn es keinen Raum hat
+//  - der Raum bei uns ist ein anderer als in SAP, z. B. nach der Inventur
+//    (IS DISTINCT FROM vergleicht auch leere Werte richtig: kein Raum ist etwas anderes als Raum E02)
 //  - oder es wurde seit dem letzten SAP-Import inventiert (neues Inventurdatum)
+// LEFT JOIN: auch Geräte ohne Raum
 async function aenderungenFuerSap() {
   return db.alle(
     `SELECT g.id, g.inventarnummer, g.bezeichnung, r.nummer AS raumnummer, g.sap_raumnummer, g.letzte_inventur
-     FROM geraete g JOIN raeume r ON r.id = g.raum_id
-     WHERE g.sap_raumnummer IS DISTINCT FROM r.nummer
+     FROM geraete g LEFT JOIN raeume r ON r.id = g.raum_id
+     WHERE g.herkunft = 'manuell'
+        OR g.sap_raumnummer IS DISTINCT FROM r.nummer
         OR (g.letzte_inventur IS NOT NULL
             AND (g.sap_importiert_am IS NULL OR g.letzte_inventur >= g.sap_importiert_am::date))
      ORDER BY g.inventarnummer`,

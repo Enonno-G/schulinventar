@@ -26,6 +26,7 @@
     <span>Raum</span>
     <select name="raum">
       <option value="">Alle Räume</option>
+      <option value="ohne" <%= filter.raum === 'ohne' ? 'selected' : '' %>>Ohne Raum</option>
       <% for (const raum of raeume) { %>
         <option value="<%= raum.id %>" <%= filter.raum === raum.id ? 'selected' : '' %>><%= raumName(raum.nummer, raum.bezeichnung) %></option>
       <% } %>

@@ -40,7 +40,7 @@
                 <td><a href="/geraete/<%= geraet.id %>"><%= geraet.inventarnummer %></a></td>
                 <td><%= geraet.bezeichnung %></td>
                 <td><%= geraet.sap_raumnummer ?? 'nicht in SAP' %></td>
-                <td><%= geraet.raumnummer %></td>
+                <td><%= geraet.raumnummer ?? 'kein Raum' %></td>
                 <td><%= datum(geraet.letzte_inventur) %></td>
               </tr>
             <% } %>

@@ -45,10 +45,11 @@
     <% if (fehler.seriennummer) { %><small class="fehler"><%= fehler.seriennummer %></small><% } %>
   </label>
 
+  <%# Der Raum ist freiwillig – wie in SAP, wo eine Anlage auch ohne Raum eingetragen sein kann %>
   <label class="feld">
-    <span>Raum *</span>
+    <span>Raum</span>
     <select name="raum_id" <%= gesperrt('raum_id') %>>
-      <option value="">Bitte wählen …</option>
+      <option value="">– kein Raum –</option>
       <% for (const raum of raeume) { %>
         <option value="<%= raum.id %>" <%= geraet.raum_id === raum.id ? 'selected' : '' %>><%= raumName(raum.nummer, raum.bezeichnung) %></option>
       <% } %>

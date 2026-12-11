@@ -45,9 +45,10 @@ Daten noch angepasst werden muss, steht unter [Offene Punkte](#offene-punkte).
 
 ### Offene Punkte
 
-- **Format der SAP-Liste:** Sobald die anonymisierte SAP-Liste vom Auftraggeber da ist, beim Import die Spalten
-  zuordnen (wird gemerkt) und das Format des SAP-Exports oben in [src/seiten/export.js](src/seiten/export.js)
-  anpassen.
+- **Format für den Weg zurück in SAP:** Die echte SAP-Liste ist da (Export vom 11.11.2026), der Import ist daran
+  angepasst. Sie ist der Ausgangspunkt: Alle Anlagen kommen ins Programm, auch ohne Raum oder Seriennummer. Offen
+  ist, in welchem Format SAP die Änderungen zurückbekommen will. Dann das Format oben in
+  [src/seiten/export.js](src/seiten/export.js) anpassen.
 - **Aufbewahrungsfrist** der Belege mit dem Auftraggeber klären (`AUFBEWAHRUNG_JAHRE`, derzeit 7 Jahre).
 - **Server oder Hosting** mit der Schule klären, dann nach [docs/installation.md](docs/installation.md) einrichten.
 - **Testphase und Abnahme** mit echten Daten im Jänner 2027, Ergebnisse in [docs/testprotokoll.md](docs/testprotokoll.md).

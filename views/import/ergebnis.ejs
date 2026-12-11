@@ -17,6 +17,16 @@
     <% if (importDaten.ergebnis.neue_raeume.length > 0) { %>
       <p>Neu angelegte Räume: <%= importDaten.ergebnis.neue_raeume.join(', ') %></p>
     <% } %>
+    <%# summenzeilen und ohne_raum gibt es erst seit der Anpassung an die echte SAP-Liste (ältere Importe: leer) %>
+    <% if (importDaten.ergebnis.summenzeilen) { %>
+      <p class="leise"><%= importDaten.ergebnis.summenzeilen %> Summenzeilen aus SAP übersprungen.</p>
+    <% } %>
+    <% if (importDaten.ergebnis.ohne_raum) { %>
+      <p>
+        <%= importDaten.ergebnis.ohne_raum %> <%= importDaten.ergebnis.ohne_raum === 1 ? 'Anlage hat' : 'Anlagen haben' %>
+        in SAP keinen Raum. <a href="/geraete?raum=ohne">Geräte ohne Raum anzeigen</a>
+      </p>
+    <% } %>
   <% } %>
   <p><a class="knopf" href="/import">Zurück zum SAP-Import</a></p>
 </section>

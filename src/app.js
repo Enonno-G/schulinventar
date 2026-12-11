@@ -11,7 +11,7 @@ import { benutzerLaden, nurAngemeldet } from './anmeldung.js';
 import { db, pool } from './datenbank.js';
 import { einstellungen } from './einstellungen.js';
 import { fehlerBehandeln, nichtGefunden } from './fehler.js';
-import { BEZEICHNUNGEN, dateigroesse, datum, datumZeit, FELDNAMEN, raumName, wertAnzeigen } from './format.js';
+import { BEZEICHNUNGEN, dateigroesse, datum, datumZeit, FELDNAMEN, raumName, sapWert, wertAnzeigen } from './format.js';
 import anmeldenSeiten from './seiten/anmelden.js';
 import ausleihenSeiten from './seiten/ausleihen.js';
 import belegeSeiten from './seiten/belege.js';
@@ -39,6 +39,7 @@ export function appErstellen() {
     res.locals.datumZeit = datumZeit;
     res.locals.dateigroesse = dateigroesse;
     res.locals.raumName = raumName;
+    res.locals.sapWert = sapWert;
     res.locals.wertAnzeigen = wertAnzeigen;
     res.locals.FELDNAMEN = FELDNAMEN;
     res.locals.BEZEICHNUNGEN = BEZEICHNUNGEN;

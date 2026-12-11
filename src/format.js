@@ -28,10 +28,20 @@ export function dateigroesse(bytes) {
   return `${(bytes / 1024 / 1024).toLocaleString('de-AT', { maximumFractionDigits: 1 })} MB`;
 }
 
-// 'E.01' und 'Klassenraum' -> 'E.01 – Klassenraum'
+// 'E.01' und 'Klassenraum' -> 'E.01 – Klassenraum'. Ein Gerät ohne Raum -> 'kein Raum'
 export function raumName(nummer, bezeichnung) {
+  if (!nummer) return 'kein Raum';
   if (!bezeichnung) return nummer;
   return `${nummer} – ${bezeichnung}`;
+}
+
+// Ein Wert aus der SAP-Liste lesbar machen: '1990-11-21' -> '21.11.1990', '246.22' -> '246,22', '' -> '–'
+export function sapWert(wert) {
+  const inhalt = String(wert ?? '').trim();
+  if (inhalt === '') return '–';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(inhalt)) return datum(inhalt); // Datum
+  if (/^-?\d+\.\d+$/.test(inhalt)) return inhalt.replace('.', ','); // Betrag mit Kommastellen
+  return inhalt;
 }
 
 // Deutsche Namen der Felder, z. B. für das Änderungsprotokoll

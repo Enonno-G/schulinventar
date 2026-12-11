@@ -4,14 +4,21 @@
 // Diese Datei braucht keine Datenbank, nur die hochgeladene Datei. Den Vergleich mit der Datenbank und das
 // Speichern erledigt src/seiten/import.js.
 //
-// Weil das genaue Format der SAP-Liste noch nicht bekannt ist, wählt man beim Import aus, welche Spalte der
-// Datei welche Information enthält (Spaltenzuordnung). Gemerkt wird die Zuordnung über die Spaltenüberschrift.
+// So sieht die echte Liste aus SAP aus (Export vom 11.11.2026): ein Tabellenblatt „Data“, eine Zeile je Anlage mit
+// den Spalten Anlage, Unternummer, Aktivierung am, Anlagenbezeichnung, AnschWert, kumul AfA, Buchwert, Währung,
+// Anlagen-Kennzahl-Untergliederung, Raum und Serialnummer. Dazwischen stehen gelbe Summenzeilen.
+// Die SAP-Liste ist der Ausgangspunkt, an dem sich das Programm orientiert: Alle Anlagen kommen ins Programm, und
+// Pflicht ist nur, was in SAP jede Anlage hat (Anlage und Anlagenbezeichnung).
+//
+// Beim Import wählt man aus, welche Spalte der Datei welche Information enthält (Spaltenzuordnung). Die Spalten der
+// SAP-Liste werden automatisch erkannt. Gemerkt wird die Zuordnung über die Spaltenüberschrift.
 import path from 'node:path';
 import { readSheet } from 'read-excel-file/node';
 import { csvLesen, textAusDatei } from './csv.js';
 import { datumLesen, text } from './pruefen.js';
 
-// Diese Felder können aus der SAP-Liste kommen. * = Pflichtfeld.
+// Diese Felder können aus der SAP-Liste kommen. pflicht = muss in jeder Zeile ausgefüllt sein.
+// „laenge“: so viele Zeichen sind höchstens erlaubt. Bezeichnung und Raum: so lang wie die Felder in SAP.
 // „vorschlaege“: Spaltenüberschriften (klein geschrieben), bei denen die Spalte automatisch vorausgewählt wird.
 export const IMPORT_FELDER = [
   {
@@ -34,14 +41,14 @@ export const IMPORT_FELDER = [
     feld: 'bezeichnung',
     titel: 'Bezeichnung',
     pflicht: true,
-    laenge: 200,
+    laenge: 50,
     vorschlaege: ['bezeichnung', 'anlagenbezeichnung', 'anlagentext', 'text', 'beschreibung'],
   },
   {
+    // Kein Pflichtfeld: In SAP kann eine Anlage auch ohne Raum eingetragen sein
     feld: 'raumnummer',
     titel: 'Raumnummer',
-    pflicht: true,
-    laenge: 30,
+    laenge: 8,
     vorschlaege: ['raum', 'raumnummer', 'raum-nr', 'raum-nr.', 'raumnr', 'standort'],
   },
   { feld: 'typ', titel: 'Gerätetyp', laenge: 100, vorschlaege: ['typ', 'gerätetyp', 'geraetetyp', 'art', 'kategorie'] },
@@ -49,13 +56,20 @@ export const IMPORT_FELDER = [
     feld: 'seriennummer',
     titel: 'Seriennummer',
     laenge: 100,
-    vorschlaege: ['seriennummer', 'serien-nr', 'serien-nr.', 'serial'],
+    vorschlaege: ['seriennummer', 'serialnummer', 'serien-nr', 'serien-nr.', 'serial'],
   },
   {
     feld: 'anschaffungsdatum',
     titel: 'Anschaffungsdatum',
     datum: true,
-    vorschlaege: ['anschaffungsdatum', 'aktivierungsdatum', 'aktiviert am', 'zugangsdatum', 'erstzugang'],
+    vorschlaege: [
+      'anschaffungsdatum',
+      'aktivierung am',
+      'aktivierungsdatum',
+      'aktiviert am',
+      'zugangsdatum',
+      'erstzugang',
+    ],
   },
   { feld: 'inbetriebnahme', titel: 'Inbetriebnahme', datum: true, vorschlaege: ['inbetriebnahme'] },
 ];
@@ -132,27 +146,45 @@ export function zuordnungVorschlagen(spalten, gespeichert = {}) {
   return zuordnung;
 }
 
-// Welche Pflichtfelder haben noch keine Spalte? Ergebnis z. B. ['Raumnummer']
+// Welche Pflichtfelder haben noch keine Spalte? Ergebnis z. B. ['Bezeichnung']
 export function fehlendePflichtfelder(zuordnung) {
   return IMPORT_FELDER.filter((feld) => feld.pflicht && !zuordnung[feld.feld]).map((feld) => feld.titel);
 }
 
 // Prüft jede Zeile. Fehlerhafte Zeilen werden nicht übersprungen, sondern mit Grund aufgelistet.
-// Ergebnis: { gueltig: [{ nr, geraet, sapDaten }], fehlerhaft: [{ nr, inventarnummer, fehler: ['…'] }] }
-//   geraet:   die Werte für unsere Felder, z. B. { inventarnummer: '20000001', bezeichnung: 'PC', … }
-//   sapDaten: alle Werte der Zeile mit Spaltenüberschrift (wird in geraete.sap_daten gespeichert)
+// Summenzeilen werden übersprungen: SAP schreibt unter jede Gruppe von Anlagen eine Zeile mit den Summen der
+// Euro-Beträge (in Excel gelb). Man erkennt sie daran, dass Bezeichnung und Raum leer sind. Eine echte Anlage hat
+// in SAP immer eine Bezeichnung.
+// Ergebnis: { gueltig: [{ nr, geraet, sapDaten }], fehlerhaft: [{ nr, inventarnummer, fehler: ['…'] }],
+//             summenzeilen: [1105, 2054, …] }
+//   geraet:       die Werte für unsere Felder, z. B. { inventarnummer: '20000001', bezeichnung: 'PC', … }
+//   sapDaten:     alle Werte der Zeile mit Spaltenüberschrift (wird in geraete.sap_daten gespeichert)
+//   summenzeilen: die Zeilennummern der übersprungenen Summenzeilen
 export function zeilenPruefen(spalten, zeilen, zuordnung) {
   const gueltig = [];
   const fehlerhaft = [];
+  const summenzeilen = [];
   const ersteZeileJeNummer = new Map(); // um doppelte Inventarnummern zu finden
 
+  // Der Wert für eines unserer Felder in dieser Zeile, z. B. wertVon(zeile, 'raumnummer') -> 'E02'.
+  // null, wenn die Zelle leer ist oder dem Feld keine Spalte zugeordnet ist.
+  function wertVon(zeile, feld) {
+    const spalte = spalten.indexOf(zuordnung[feld]);
+    if (spalte === -1) return null;
+    return text(zeile.werte[spalte]);
+  }
+
   for (const zeile of zeilen) {
+    if (!wertVon(zeile, 'bezeichnung') && !wertVon(zeile, 'raumnummer')) {
+      summenzeilen.push(zeile.nr);
+      continue; // weiter mit der nächsten Zeile
+    }
+
     const geraet = {};
     const fehler = [];
 
     for (const { feld, titel, pflicht, datum, laenge } of IMPORT_FELDER) {
-      const spalte = spalten.indexOf(zuordnung[feld]);
-      let wert = spalte === -1 ? null : text(zeile.werte[spalte]);
+      let wert = wertVon(zeile, feld);
 
       if (pflicht && !wert) {
         fehler.push(`${titel} fehlt`);
@@ -180,5 +212,5 @@ export function zeilenPruefen(spalten, zeilen, zuordnung) {
       gueltig.push({ nr: zeile.nr, geraet, sapDaten });
     }
   }
-  return { gueltig, fehlerhaft };
+  return { gueltig, fehlerhaft, summenzeilen };
 }

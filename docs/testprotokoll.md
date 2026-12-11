@@ -45,17 +45,17 @@ Benutzer angelegt, anonymisierte SAP-Liste und eine Beispielrechnung als PDF lie
 
 Neben T1–T8 prüfen die automatischen Tests unter anderem:
 
-| Bereich                    | Was geprüft wird                                                                                                  |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Anmeldung                  | ohne Anmeldung kein Zugriff, falsches Passwort, Abmelden, deaktiviertes Konto ist sofort abgemeldet               |
-| Eingaben prüfen (Kap. 4.3) | Pflichtfelder, ungültige Daten (z. B. 31.02.), Garantie vor Kaufdatum, doppelte Inventar- und Raumnummer          |
-| Sicherheit                 | eingeschleuste Skripte werden unschädlich angezeigt, Passwort nur als Hash, Protokoll ist unveränderbar           |
-| Raumverwaltung (Kap. 4.8)  | Raumwechsel mit Datum, Raum mit Geräten kann nicht gelöscht werden                                                |
-| Belege                     | zu große Datei, unbekannte Inventarnummer, Zuordnung entfernen, Löschschutz in der Aufbewahrungsfrist             |
-| SAP-Import                 | Excel-Datei mit Titelzeile und Excel-Datum, Umlaute aus alten Windows-Dateien, geänderte SAP-Daten, falsche Datei |
-| Inventur                   | Rückmeldung beim Scannen, Abschluss speichert Inventurdatum und Raum, danach keine Erfassung mehr möglich         |
-| Export                     | CSV mit Strichpunkt, deutschem Datum und Schutz gegen Excel-Formeln, Geräteliste mit Filtern                      |
-| KANN-Anforderungen         | Ausleihe (nicht doppelt, Rückgabe), Garantie endet in den nächsten 30 Tagen                                       |
+| Bereich                    | Was geprüft wird                                                                                                                                                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Anmeldung                  | ohne Anmeldung kein Zugriff, falsches Passwort, Abmelden, deaktiviertes Konto ist sofort abgemeldet                                                                                                                                                                                              |
+| Eingaben prüfen (Kap. 4.3) | Pflichtfelder, ungültige Daten (z. B. 31.02.), Garantie vor Kaufdatum, doppelte Inventar- und Raumnummer, Raumnummer höchstens 8 Zeichen, Gerät ohne Raum (Filter „Ohne Raum“)                                                                                                                   |
+| Sicherheit                 | eingeschleuste Skripte werden unschädlich angezeigt, Passwort nur als Hash, Protokoll ist unveränderbar                                                                                                                                                                                          |
+| Raumverwaltung (Kap. 4.8)  | Raumwechsel mit Datum, Raum mit Geräten kann nicht gelöscht werden                                                                                                                                                                                                                               |
+| Belege                     | zu große Datei, unbekannte Inventarnummer, Zuordnung entfernen, Löschschutz in der Aufbewahrungsfrist                                                                                                                                                                                            |
+| SAP-Import                 | Excel-Datei mit Titelzeile und Excel-Datum, Umlaute aus alten Windows-Dateien, geänderte SAP-Daten, falsche Datei, erfundene Liste im Aufbau des echten SAP-Exports (`test/sap-export-muster.xlsx`: Summenzeilen werden übersprungen, ausgeblendete Zeilen und eine Anlage ohne Raum kommen mit) |
+| Inventur                   | Rückmeldung beim Scannen, Abschluss speichert Inventurdatum und Raum, danach keine Erfassung mehr möglich, Gerät ohne Raum in SAP wird gefunden und bekommt einen Raum                                                                                                                           |
+| Export                     | CSV mit Strichpunkt, deutschem Datum und Schutz gegen Excel-Formeln, Geräteliste mit Filtern                                                                                                                                                                                                     |
+| KANN-Anforderungen         | Ausleihe (nicht doppelt, Rückgabe), Garantie endet in den nächsten 30 Tagen                                                                                                                                                                                                                      |
 
 Zusätzlich von Hand geprüft (Oktober 2026): Datensicherung mit dem Container `sicherung` und Zurückspielen der Sicherung
 in eine leere und in eine bestehende Datenbank.

@@ -89,7 +89,7 @@ async function detailZeigen(res, beleg, formular = { inventarnummern: '', fehler
     `SELECT g.id, g.inventarnummer, g.bezeichnung, r.nummer AS raumnummer, r.bezeichnung AS raumbezeichnung
      FROM geraet_belege gb
      JOIN geraete g ON g.id = gb.geraet_id
-     JOIN raeume r ON r.id = g.raum_id
+     LEFT JOIN raeume r ON r.id = g.raum_id
      WHERE gb.beleg_id = $1
      ORDER BY g.inventarnummer`,
     [beleg.id],

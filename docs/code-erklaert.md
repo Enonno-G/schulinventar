@@ -141,7 +141,7 @@ Solche Formulare packt das Paket **multer** aus. In [`src/seiten/belege.js`](../
 | `src/anmeldung.js`           | Rollen und **wer was darf**                                                 |
 | `src/app.js`                 | welche Adresse wohin führt, Sicherheit, Sitzungen                           |
 | `src/datenbank.js`           | Verbindung zur Datenbank (`db.eine`, `db.alle`, `db.transaktion`)           |
-| `datenbank/001_tabellen.sql` | Aufbau aller Tabellen, `002_…` die Ergänzungen für Import und Ausleihe      |
+| `datenbank/001_tabellen.sql` | Aufbau aller Tabellen, `002_…` und `003_…` die Ergänzungen danach           |
 | `src/testdaten.js`           | Testdaten                                                                   |
 | `test/`                      | automatische Tests                                                          |
 | `.env`                       | Passwörter und Einstellungen (nur auf deinem Rechner, nicht auf GitHub)     |

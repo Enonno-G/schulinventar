@@ -48,6 +48,8 @@
                   <br>
                   <% if (!eintrag.geraet_id) { %>
                     <small class="fehler">nicht im System</small>
+                  <% } else if (!eintrag.soll_raum) { %>
+                    <small class="fehler">hat laut SAP keinen Raum</small>
                   <% } else if (eintrag.soll_raum !== raum.nummer) { %>
                     <small class="fehler">gehört laut SAP in Raum <%= eintrag.soll_raum %></small>
                   <% } else if (eintrag.herkunft !== 'sap') { %>

@@ -88,13 +88,19 @@ So kommen die Geräte aus SAP ins Schulinventar, ohne sie abzutippen.
 
 1. In SAP die Anlagenliste als Excel-Datei (.xlsx) oder CSV-Datei speichern.
 2. Im Menü auf **SAP-Import** klicken, die Datei auswählen, **Hochladen und prüfen** klicken.
-3. **Welche Spalte enthält was?** Bei jedem Feld die passende Spalte der Liste auswählen. Pflicht sind
-   Inventarnummer, Bezeichnung und Raumnummer. Dann **Zuordnung anwenden** klicken. Die Auswahl wird gemerkt und beim
-   nächsten Import vorausgewählt. Unter „So sieht die Datei aus“ sehen Sie die ersten Zeilen der Liste.
+3. **Welche Spalte enthält was?** Bei jedem Feld die passende Spalte der Liste auswählen. Pflicht sind nur
+   Inventarnummer (in SAP „Anlage“) und Bezeichnung. Raum, Seriennummer und Datum sind freiwillig, weil sie auch in SAP
+   fehlen können. Dann **Zuordnung anwenden** klicken. Die Auswahl wird gemerkt und beim nächsten Import
+   vorausgewählt. Bei der Liste aus SAP ordnet das Programm die Spalten schon selbst zu. Unter „So sieht die Datei aus“
+   sehen Sie die ersten Zeilen der Liste.
 4. **Vorschau:** Das Programm zeigt, wie viele Geräte neu sind, sich ändern, gleich bleiben oder fehlerhaft sind.
-   - Fehlerhafte Zeilen (z. B. fehlender Raum, ungültiges Datum, doppelte Inventarnummer) werden mit Zeilennummer und
-     Grund aufgelistet und nicht übernommen. Korrigieren Sie sie in SAP oder in der Datei und importieren Sie die Liste
-     danach noch einmal.
+   - Fehlerhafte Zeilen (z. B. ungültiges Datum, doppelte Inventarnummer, Raumnummer länger als 8 Zeichen) werden mit
+     Zeilennummer und Grund aufgelistet und nicht übernommen. Korrigieren Sie sie in SAP oder in der Datei und
+     importieren Sie die Liste danach noch einmal.
+   - Die gelben Summenzeilen aus SAP (ohne Bezeichnung und ohne Raum) sind keine Geräte. Sie werden übersprungen.
+   - Anlagen, die in SAP keinen Raum haben, werden trotzdem übernommen. Sie finden sie danach in der Geräteliste mit
+     dem Filter **Raum: Ohne Raum**.
+   - Alle Anlagen der Liste kommen ins Programm, auch Zeilen, die in Excel mit einem Filter ausgeblendet sind.
    - Räume, die es noch nicht gibt, werden automatisch angelegt.
 5. **Übernehmen** klicken. Erst jetzt wird etwas geändert. Mit **Abbrechen** bleibt alles, wie es war.
 
@@ -107,8 +113,9 @@ Gut zu wissen:
 
 ### Gerät von Hand anlegen
 
-Für Geräte, die (noch) nicht in SAP stehen: **Geräte** → **Gerät anlegen**. Pflicht sind Inventarnummer, Bezeichnung
-und Raum. Datumsfelder haben einen Kalender, Gerätetyp und Lieferant schlagen beim Tippen vorhandene Werte vor.
+Für Geräte, die (noch) nicht in SAP stehen: **Geräte** → **Gerät anlegen**. Pflicht sind Inventarnummer und
+Bezeichnung (höchstens 50 Zeichen, wie in SAP). Der Raum ist freiwillig. Datumsfelder haben einen Kalender, Gerätetyp
+und Lieferant schlagen beim Tippen vorhandene Werte vor.
 
 ### Kaufdaten ergänzen
 
@@ -149,8 +156,8 @@ gespeichert. Im selben Formular können Sie unter **Anmerkungen** Schäden oder 
 
 ### Räume verwalten
 
-**Räume** → **Raum anlegen**: Raumnummer (Pflicht, wie in SAP), Bezeichnung und Stockwerk. Ein Raum kann nur gelöscht
-werden, wenn ihm keine Geräte mehr zugeordnet sind.
+**Räume** → **Raum anlegen**: Raumnummer (Pflicht, genau wie in SAP, höchstens 8 Zeichen), Bezeichnung und Stockwerk.
+Ein Raum kann nur gelöscht werden, wenn ihm keine Geräte mehr zugeordnet sind.
 
 ### Inventur
 

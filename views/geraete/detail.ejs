@@ -16,11 +16,15 @@
       <dt>Gerätetyp</dt>      <dd><%= geraet.typ ?? '–' %></dd>
       <dt>Seriennummer</dt>   <dd><%= geraet.seriennummer ?? '–' %></dd>
       <dt>Raum</dt>
-      <dd><a href="/raeume/<%= geraet.raum_id %>"><%= raumName(geraet.raumnummer, geraet.raumbezeichnung) %></a></dd>
+      <% if (geraet.raum_id) { %>
+        <dd><a href="/raeume/<%= geraet.raum_id %>"><%= raumName(geraet.raumnummer, geraet.raumbezeichnung) %></a></dd>
+      <% } else { %>
+        <dd>kein Raum</dd>
+      <% } %>
       <dt>Herkunft</dt>
       <dd>
         <% if (geraet.herkunft === 'sap') { %>
-          aus SAP (Raum laut SAP: <%= geraet.sap_raumnummer ?? '–' %>)
+          aus SAP (Raum laut SAP: <%= geraet.sap_raumnummer ?? 'kein Raum' %>)
         <% } else { %>
           von Hand angelegt
         <% } %>
@@ -41,6 +45,19 @@
     </dl>
   </section>
 </div>
+
+<% if (sapDaten.length > 0) { %>
+  <%# Alle Spalten der SAP-Liste, so wie sie beim letzten Import in SAP standen (auch Werte und Kennzahl) %>
+  <section class="karte">
+    <h2>Daten aus SAP</h2>
+    <p class="leise">Stand: letzter SAP-Import am <%= datumZeit(geraet.sap_importiert_am) %></p>
+    <dl class="angaben">
+      <% for (const [spalte, wert] of sapDaten) { %>
+        <dt><%= spalte %></dt> <dd><%= sapWert(wert) %></dd>
+      <% } %>
+    </dl>
+  </section>
+<% } %>
 
 <section class="karte">
   <div class="seitenkopf">
@@ -123,8 +140,8 @@
           <% for (const wechsel of raumwechsel) { %>
             <tr>
               <td><%= datumZeit(wechsel.zeitpunkt) %></td>
-              <td><%= wechsel.von_raumnummer ?? '–' %></td>
-              <td><%= wechsel.nach_raumnummer %></td>
+              <td><%= wechsel.von_raumnummer ?? 'kein Raum' %></td>
+              <td><%= wechsel.nach_raumnummer ?? 'kein Raum' %></td>
               <td><%= BEZEICHNUNGEN[wechsel.anlass] %></td>
               <td><%= wechsel.benutzer ?? '–' %></td>
             </tr>
